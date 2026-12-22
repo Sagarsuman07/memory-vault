@@ -174,11 +174,10 @@ class ProviderLoggingTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "sample.png"
             Image.new("RGB", (2, 2), "white").save(path)
-            fake_client = SimpleNamespace(chat=lambda **kwargs: SimpleNamespace(
-                message=SimpleNamespace(content="A white square")
-            ))
-            with patch("ingestion.image_processor.get_ollama_client", return_value=fake_client), \
-                 patch("ingestion.image_processor.log_event") as event:
+            with patch(
+                "ingestion.image_processor.extract_vision_text",
+                return_value=("A white square", "gemini", "gemini-test-model"),
+            ), patch("ingestion.image_processor.log_event") as event:
                 result = extract_image_content(str(path))
 
         self.assertEqual(result.text, "A white square")
