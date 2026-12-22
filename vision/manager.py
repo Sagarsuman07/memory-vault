@@ -65,13 +65,14 @@ def extract_vision_text(file_path: str, prompt: str = DEFAULT_PROMPT) -> tuple[s
         enabled, api_keys, model, rpm, rpd, adapter = config
         if not enabled or not api_keys or not model:
             continue
-        if not quota_tracker.reserve(provider_name, int(rpm), int(rpd)):
-            log_event(logger, "INGEST_VISION_PROVIDER_SKIPPED", logging.WARNING,
-                      provider=provider_name, reason="local_quota_or_cooldown")
-            continue
-
         provider_started = time.perf_counter()
         for key_index, api_key in enumerate(api_keys):
+            # Reserve each actual attempt, including a key rejected by authentication.
+            # Keys from one project share the same provider quota.
+            if not quota_tracker.reserve(provider_name, int(rpm), int(rpd)):
+                log_event(logger, "INGEST_VISION_PROVIDER_SKIPPED", logging.WARNING,
+                          provider=provider_name, reason="local_quota_or_cooldown")
+                break
             try:
                 text, response_headers = adapter.generate(
                     image_bytes, str(path), prompt, model, api_key, timeout
