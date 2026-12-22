@@ -1,8 +1,8 @@
 """Document extraction with page/section context and conservative validation.
 
 Legacy extract_*_text functions remain available and still return strings.
-Scanned-PDF OCR is optional and uses the already-configured Ollama vision
-processor; it is disabled by default to avoid unexpected API calls/costs.
+Scanned-PDF OCR is optional and uses the configured provider-independent vision
+manager; it is disabled by default to avoid unexpected API calls/costs.
 """
 from __future__ import annotations
 
@@ -260,7 +260,7 @@ def _log_pdf_page_progress(record: dict[str, Any], pages_total: int) -> None:
         ocr_text = clean_and_normalize_text(record["ocr_text"] or "")
         if ocr_text and len(ocr_text) > len(page_text):
             page_text = ocr_text
-            method = "ollama_vision_ocr"
+            method = "vision_ocr"
     completed_at = record.get("page_completed_at") or time.perf_counter()
     log_event(logger, "INGEST_PDF_PAGE_PROGRESS", file=record["file_name"],
               page=record["page"], pages_total=pages_total, chars=len(page_text),
@@ -483,7 +483,7 @@ def extract_pdf_content(file_path: str) -> ProcessedContent:
             1 for record in page_records if record["text"]
         )
         metadata["extraction_method"] = (
-            "pymupdf_text+ollama_vision_ocr" if ocr_used else "pymupdf_text"
+            "pymupdf_text+vision_ocr" if ocr_used else "pymupdf_text"
         )
     finally:
         document.close()
@@ -499,7 +499,7 @@ def extract_pdf_content(file_path: str) -> ProcessedContent:
               max_retries=max_retries if ocr_enabled else 0)
     if not text.strip():
         if not ocr_enabled:
-            raise ExtractionError("No selectable text was found in the PDF. Scanned-PDF OCR is disabled; set PDF_OCR_ENABLED=true and configure Ollama to enable it.")
+            raise ExtractionError("No selectable text was found in the PDF. Scanned-PDF OCR is disabled; set PDF_OCR_ENABLED=true and configure at least one vision provider to enable it.")
         raise ExtractionError("No usable text could be extracted from the PDF, including the configured OCR fallback.")
     if page_records and any(not record["text"] for record in page_records):
         warnings.append("One or more PDF pages did not yield text; inspect the source if those pages contain important content.")
