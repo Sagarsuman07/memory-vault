@@ -15,7 +15,7 @@ class _Adapter:
         self.error = error
         self.calls = 0
 
-    def generate(self, **kwargs):
+    def generate(self, *args, **kwargs):
         self.calls += 1
         if self.error:
             raise self.error
