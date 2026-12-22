@@ -229,6 +229,43 @@ class Settings:
     )
 
     # ============================================================
+    # Vision providers (shared by image uploads and scanned-PDF OCR)
+    # ============================================================
+
+    VISION_PROVIDER_ORDER = os.getenv(
+        "VISION_PROVIDER_ORDER", "gemini,groq,openrouter,ollama"
+    ).lower()
+    VISION_REQUEST_TIMEOUT_SECONDS = float(
+        os.getenv("VISION_REQUEST_TIMEOUT_SECONDS", "90")
+    )
+
+    VISION_GEMINI_ENABLED = os.getenv("VISION_GEMINI_ENABLED", "true").lower() == "true"
+    VISION_GEMINI_API_KEYS = _read_secret.__func__("VISION_GEMINI_API_KEYS", "")
+    VISION_GEMINI_MODEL = os.getenv("VISION_GEMINI_MODEL", "gemini-3.5-flash-lite")
+    VISION_GEMINI_RPM_LIMIT = int(os.getenv("VISION_GEMINI_RPM_LIMIT", "15"))
+    VISION_GEMINI_RPD_LIMIT = int(os.getenv("VISION_GEMINI_RPD_LIMIT", "500"))
+
+    VISION_GROQ_ENABLED = os.getenv("VISION_GROQ_ENABLED", "false").lower() == "true"
+    VISION_GROQ_API_KEYS = _read_secret.__func__("VISION_GROQ_API_KEYS", "")
+    VISION_GROQ_MODEL = os.getenv("VISION_GROQ_MODEL", "qwen/qwen3.8-27b")
+    VISION_GROQ_BASE_URL = os.getenv("VISION_GROQ_BASE_URL", "https://api.groq.com/openai/v1")
+    VISION_GROQ_RPM_LIMIT = int(os.getenv("VISION_GROQ_RPM_LIMIT", "0"))
+    VISION_GROQ_RPD_LIMIT = int(os.getenv("VISION_GROQ_RPD_LIMIT", "0"))
+
+    VISION_OPENROUTER_ENABLED = os.getenv("VISION_OPENROUTER_ENABLED", "false").lower() == "true"
+    VISION_OPENROUTER_API_KEYS = _read_secret.__func__("VISION_OPENROUTER_API_KEYS", "")
+    VISION_OPENROUTER_MODEL = os.getenv("VISION_OPENROUTER_MODEL", "")
+    VISION_OPENROUTER_BASE_URL = os.getenv(
+        "VISION_OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1"
+    )
+    VISION_OPENROUTER_RPM_LIMIT = int(os.getenv("VISION_OPENROUTER_RPM_LIMIT", "0"))
+    VISION_OPENROUTER_RPD_LIMIT = int(os.getenv("VISION_OPENROUTER_RPD_LIMIT", "0"))
+
+    VISION_OLLAMA_ENABLED = os.getenv("VISION_OLLAMA_ENABLED", "false").lower() == "true"
+    VISION_OLLAMA_RPM_LIMIT = int(os.getenv("VISION_OLLAMA_RPM_LIMIT", "0"))
+    VISION_OLLAMA_RPD_LIMIT = int(os.getenv("VISION_OLLAMA_RPD_LIMIT", "0"))
+
+    # ============================================================
     # Tavily
     # ============================================================
 
