@@ -34,6 +34,10 @@ Memory Vault uses:
 - Speech-to-text
 - LangSmith
 
+## Vision ingestion providers
+
+Uploaded images and scanned PDF pages share a provider-independent vision manager with configurable Gemini, Groq, OpenRouter, and Ollama adapters. See [the vision provider configuration guide](docs/vision-provider-migration.md) for `.env` settings, quota behavior, and tests.
+
 ## Development
 
 Create virtual environment:
