@@ -4,12 +4,12 @@
 
 This phase only parallelizes OCR vision-provider calls for eligible PDF pages. It does not change the OCR eligibility threshold, rendering DPI, prompt, text cleaning, page markers, chunking, embeddings, Chroma writes, duplicate handling, or rollback behavior.
 
-PDF text extraction and page rendering remain on the thread that owns the PyMuPDF document. Only rendered image paths are passed to worker threads, avoiding concurrent access to shared PyMuPDF page/document objects. Each provider call continues to create its own configured client through the existing image processor.
+PDF text extraction and page rendering remain on the thread that owns the PyMuPDF document. Only rendered image paths are passed to worker threads, avoiding concurrent access to shared PyMuPDF page/document objects. Each page image is sent through the shared provider-independent vision manager used by ordinary image uploads. Provider selection and quota fallback are independent of PDF rendering and page assembly.
 
 ## Configuration
 
 - `PDF_OCR_ENABLED`: remains disabled by default.
-- `PDF_OCR_WORKERS`: maximum concurrent OCR provider calls; defaults to 3, with a supported maximum of 8. Set to 1 for the sequential fallback.
+- `PDF_OCR_WORKERS`: maximum concurrent OCR provider calls; defaults to 1, with a supported maximum of 20. Set to 1 for the sequential fallback.
 - `PDF_OCR_MAX_RETRIES`: additional retries for transient errors; defaults to 2 (up to 3 total attempts).
 - `PDF_OCR_RETRY_BASE_DELAY_SECONDS`: exponential backoff base; defaults to 1 second.
 - `PDF_OCR_RETRY_MAX_DELAY_SECONDS`: cap for computed exponential backoff; defaults to 8 seconds. Provider `Retry-After` guidance is honored even if longer than this cap.
