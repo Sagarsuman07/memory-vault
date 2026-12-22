@@ -102,7 +102,7 @@ class TestDocumentProcessing(unittest.TestCase):
         self.assertIn("Recognized ticket AB123", result.text)
         self.assertEqual(result.status, "succeeded")
         self.assertTrue(mock_ocr.called)
-        self.assertEqual(result.metadata["extraction_method"], "pymupdf_text+ollama_vision_ocr")
+        self.assertEqual(result.metadata["extraction_method"], "pymupdf_text+vision_ocr")
 
     def test_empty_txt_is_rejected(self):
         path = self.root / "empty.txt"
@@ -113,14 +113,17 @@ class TestDocumentProcessing(unittest.TestCase):
     def test_image_extraction_returns_vision_metadata(self):
         path = self.root / "test.png"
         Image.new("RGB", (20, 10), "white").save(path)
-        fake_response = SimpleNamespace(message=SimpleNamespace(content="Receipt total: ₹500"))
-        fake_client = SimpleNamespace(chat=lambda **kwargs: fake_response)
-        with patch("ingestion.image_processor.get_ollama_client", return_value=fake_client):
+        with patch(
+            "ingestion.image_processor.extract_vision_text",
+            return_value=("Receipt total: ₹500", "gemini", "gemini-3.5-flash-lite"),
+        ):
             result = extract_image_content(str(path))
         self.assertIn("₹500", result.text)
         self.assertEqual(result.metadata["image_width"], 20)
         self.assertEqual(result.metadata["image_height"], 10)
-        self.assertEqual(result.metadata["extraction_method"], "ollama_vision")
+        self.assertEqual(result.metadata["extraction_method"], "vision_provider")
+        self.assertEqual(result.metadata["vision_provider"], "gemini")
+        self.assertEqual(result.metadata["vision_model"], "gemini-3.5-flash-lite")
 
     def test_audio_extraction_returns_transcription_metadata(self):
         path = self.root / "voice.wav"
