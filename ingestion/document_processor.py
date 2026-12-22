@@ -466,7 +466,7 @@ def extract_pdf_content(file_path: str) -> ProcessedContent:
                     ocr_successful_pages += 1
                     if len(ocr_text) > len(page_text):
                         page_text = ocr_text
-                        record["method"] = "ollama_vision_ocr"
+                        record["method"] = "vision_ocr"
                         ocr_used = True
             record["text"] = page_text
             if page_text:
