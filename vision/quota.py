@@ -9,8 +9,11 @@ import time
 class ProviderQuota:
     """Conservative RPM/RPD gate shared by all workers in this process.
 
+    The identity passed as provider may be an account-scoped identifier.
+    The vision manager supplies a provider + API-key fingerprint so local
+    limits and cooldowns do not block other accounts under the same provider.
     Limits of zero disable local prediction; provider-side 429 responses still
-    trigger a cooldown. Provider quotas are account/project scoped, not key scoped.
+    trigger an account-scoped cooldown.
     """
 
     def __init__(self) -> None:
