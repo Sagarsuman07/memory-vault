@@ -40,7 +40,7 @@ def extract_image_content(file_path: str) -> ProcessedContent:
         extracted, provider_name, model_name = extract_vision_text(str(path))
     except Exception as error:
         log_event(logger, "INGEST_PROVIDER_ERROR", logging.WARNING, stage="image_vision",
-                  file=path.name, error=type(error).__name__,
+                  file=path.name, error=type(error).__name__, error_message=str(error),
                   seconds=time.perf_counter() - provider_started)
         raise ExtractionError(
             "Image vision extraction failed with all configured providers."
