@@ -18,7 +18,7 @@ def _api_keys() -> list[str]:
     raw = settings.VISION_GEMINI_API_KEYS or ""
     return list(dict.fromkeys(
         key.strip()
-        for key in raw.replace("\\n", ",").split(",")
+        for key in raw.replace("\n", ",").split(",")
         if key.strip()
     ))
 
@@ -34,14 +34,14 @@ def _status_code(error: Exception) -> int | None:
                 return int(candidate)
         except (TypeError, ValueError):
             continue
-    match = re.search(r"\\b(400|401|403|408|429|500|502|503|504)\\b", str(error))
+    match = re.search(r"\b(400|401|403|408|429|500|502|503|504)\b", str(error))
     return int(match.group(1)) if match else None
 
 
 def _parse_response(data: dict) -> dict[str, str]:
     try:
         parts = data["candidates"][0]["content"]["parts"]
-        raw = "\\n".join(
+        raw = "\n".join(
             part.get("text", "") for part in parts if part.get("text")
         ).strip()
     except (KeyError, IndexError, TypeError) as error:
