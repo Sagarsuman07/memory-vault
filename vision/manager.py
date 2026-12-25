@@ -1,6 +1,7 @@
 """Provider-independent vision routing, key rotation, and fallback."""
 from __future__ import annotations
 
+from hashlib import sha256
 from pathlib import Path
 import logging
 import time
@@ -24,7 +25,13 @@ DEFAULT_PROMPT = (
 
 
 def _keys(value: str | None) -> list[str]:
-    return [item.strip() for item in (value or "").replace("\n", ",").split(",") if item.strip()]
+    return [item.strip() for item in (value or "").replace("\\n", ",").split(",") if item.strip()]
+
+
+def _account_scope(provider_name: str, api_key: str) -> str:
+    """Return a stable, non-secret quota identity for one provider account/key."""
+    fingerprint = sha256(api_key.encode("utf-8")).hexdigest()[:16]
+    return f"{provider_name}:{fingerprint}"
 
 
 def _provider_config(name: str):
@@ -51,7 +58,7 @@ def _provider_config(name: str):
 
 
 def extract_vision_text(file_path: str, prompt: str = DEFAULT_PROMPT) -> tuple[str, str, str]:
-    """Return (text, provider_name, model_name), falling back across providers."""
+    """Return (text, provider_name, model_name), trying every account before fallback."""
     path = Path(file_path)
     image_bytes = path.read_bytes()
     order = [item.strip().lower() for item in settings.VISION_PROVIDER_ORDER.split(",") if item.strip()]
@@ -66,20 +73,25 @@ def extract_vision_text(file_path: str, prompt: str = DEFAULT_PROMPT) -> tuple[s
         if not enabled or not api_keys or not model:
             continue
         provider_started = time.perf_counter()
+
+        # Exhaust this provider's configured accounts before provider fallback.
         for key_index, api_key in enumerate(api_keys):
-            # Reserve each actual attempt, including a key rejected by authentication.
-            # Keys from one project share the same provider quota.
-            if not quota_tracker.reserve(provider_name, int(rpm), int(rpd)):
-                log_event(logger, "INGEST_VISION_PROVIDER_SKIPPED", logging.WARNING,
-                          provider=provider_name, reason="local_quota_or_cooldown")
-                break
+            account_scope = _account_scope(provider_name, api_key)
+
+            # A locally exhausted account must not prevent trying another account.
+            if not quota_tracker.reserve(account_scope, int(rpm), int(rpd)):
+                log_event(logger, "INGEST_VISION_ACCOUNT_SKIPPED", logging.WARNING,
+                          provider=provider_name, account_index=key_index,
+                          reason="local_quota_or_cooldown")
+                continue
+
             try:
                 text, response_headers = adapter.generate(
                     image_bytes, str(path), prompt, model, api_key, timeout
                 )
-                quota_tracker.clear_cooldown(provider_name)
+                quota_tracker.clear_cooldown(account_scope)
                 log_event(logger, "INGEST_VISION_PROVIDER_SUCCESS", file=path.name,
-                          provider=provider_name, model=model, key_index=key_index,
+                          provider=provider_name, model=model, account_index=key_index,
                           seconds=time.perf_counter() - provider_started)
                 return text, provider_name, model
             except VisionProviderError as error:
@@ -87,21 +99,25 @@ def extract_vision_text(file_path: str, prompt: str = DEFAULT_PROMPT) -> tuple[s
                 status = error.status_code
                 log_event(logger, "INGEST_VISION_PROVIDER_ERROR", logging.WARNING,
                           file=path.name, provider=provider_name,
-                          status=status, error=type(error).__name__)
+                          account_index=key_index, status=status,
+                          error=type(error).__name__)
                 if status in {401, 403}:
-                    # Rotate only for key-specific authentication/permission failures.
+                    # Authentication/permission failures are account-specific.
                     continue
                 if status == 429:
+                    # Cool down only this account, then try the next configured key.
                     message = str(error).lower()
-                    daily = any(token in message for token in ("per day", "per_day", "daily", "requests/day"))
+                    daily = any(token in message for token in (
+                        "per day", "per_day", "daily", "requests/day"
+                    ))
                     retry_after = None
                     try:
                         retry_after = float(error.headers.get("Retry-After", 0)) or None
                     except (TypeError, ValueError):
                         pass
-                    quota_tracker.rate_limited(provider_name, retry_after, daily)
-                    break
-                # A malformed request (400/404) is not fixed by changing provider keys.
+                    quota_tracker.rate_limited(account_scope, retry_after, daily)
+                    continue
+                # Preserve existing behavior for errors not fixed by key rotation.
                 if status in {400, 404, 413, 415, 422}:
                     raise
                 break
@@ -109,7 +125,7 @@ def extract_vision_text(file_path: str, prompt: str = DEFAULT_PROMPT) -> tuple[s
                 failures.append(error)
                 log_event(logger, "INGEST_VISION_PROVIDER_ERROR", logging.WARNING,
                           file=path.name, provider=provider_name,
-                          error=type(error).__name__)
+                          account_index=key_index, error=type(error).__name__)
                 break
 
     if failures:
