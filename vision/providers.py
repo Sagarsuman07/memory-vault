@@ -30,21 +30,34 @@ def _post_json(url: str, headers: dict[str, str], payload: dict,
             response_headers = dict(response.headers.items())
     except HTTPError as error:
         raw = error.read()
+        response_body = raw.decode("utf-8", errors="replace").strip()
         try:
-            detail = json.loads(raw.decode("utf-8", errors="replace"))
-        except Exception:
-            detail = {}
-        message = detail.get("error", detail) if isinstance(detail, dict) else detail
-        if isinstance(message, dict):
-            message = message.get("message", str(message))
+            detail = json.loads(response_body) if response_body else None
+        except json.JSONDecodeError:
+            detail = None
+
+        if isinstance(detail, dict):
+            message = detail.get("error", detail)
+            if isinstance(message, dict):
+                message = message.get("message") or message.get("detail") or str(message)
+            elif message is None:
+                message = response_body
+        elif detail is not None:
+            message = detail
+        else:
+            message = response_body or "Provider returned an empty error response."
+
         raise VisionProviderError(
-            f"Vision provider request failed: {str(message)[:500]}",
+            f"Vision provider request failed (HTTP {error.code}): {str(message)[:1000]}",
             status_code=error.code,
             headers=dict(error.headers.items()) if error.headers else {},
         ) from error
     except (URLError, TimeoutError, OSError) as error:
+        # Avoid logging the full exception: URL errors can contain credential-bearing URLs.
+        reason = getattr(error, "reason", None)
+        detail = f": {reason}" if reason is not None else ""
         raise VisionProviderError(
-            f"Vision provider transport failure: {type(error).__name__}"
+            f"Vision provider transport failure ({type(error).__name__}){detail}"
         ) from error
     try:
         return json.loads(raw.decode("utf-8")), response_headers
