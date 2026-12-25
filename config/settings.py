@@ -228,13 +228,7 @@ class Settings:
         "openai/gpt-oss-120b",
     )
 
-    # Gemini is used only for combined summary generation and content safety.
-    # Keep these settings separate from VISION_GEMINI_* used by ingestion/OCR.
-    GEMINI_SUMMARY_API_KEYS = _read_secret.__func__("GEMINI_SUMMARY_API_KEYS", "")
-    GEMINI_SUMMARY_MODEL = os.getenv(
-        "GEMINI_SUMMARY_MODEL",
-        "gemini-3.5-flash-lite",
-    )
+    # Maximum estimated input budget for combined Gemini summary/safety requests.
     GEMINI_SUMMARY_MAX_INPUT_TOKENS = int(
         os.getenv("GEMINI_SUMMARY_MAX_INPUT_TOKENS", "850000")
     )
