@@ -25,7 +25,7 @@ DEFAULT_PROMPT = (
 
 
 def _keys(value: str | None) -> list[str]:
-    return [item.strip() for item in (value or "").replace("\\n", ",").split(",") if item.strip()]
+    return [item.strip() for item in (value or "").replace("\n", ",").split(",") if item.strip()]
 
 
 def _account_scope(provider_name: str, api_key: str) -> str:
