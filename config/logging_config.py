@@ -28,7 +28,7 @@ _PROJECT_ROOT = Path(__file__).resolve().parent.parent
 _LOG_FORMAT = "%(asctime)s | %(levelname)s | %(name)s | %(message)s"
 _DATE_FORMAT = "%Y-%m-%d %H:%M:%S"
 # Package namespaces whose loggers write to the ingestion log.
-_NAMESPACES = ("ingestion", "memory", "rag")
+_NAMESPACES = ("ingestion", "memory", "rag", "vision")
 
 _SETUP_LOCK = threading.Lock()
 _CONFIGURED = False
