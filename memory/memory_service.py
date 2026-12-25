@@ -1095,98 +1095,33 @@ def generate_memory_summary(
     memory_id: str,
     user_id: str,
 ):
-
     extracted_text = get_memory_extracted_text(
         memory_id,
         user_id,
     )
 
-    if (
-        not extracted_text
-        or not extracted_text.strip()
-    ):
+    if not extracted_text or not extracted_text.strip():
         raise ValueError(
-            "No extracted content is available "
-            "for summarization."
+            "No extracted content is available for summarization."
         )
 
-    if not check_content_safety(
-        extracted_text
-    ):
+    from memory.gemini_summary import generate_summary_with_safety
+
+    result = generate_summary_with_safety(extracted_text)
+
+    if result["safety_status"] == "BLOCK":
         raise ValueError(
-            "This memory cannot be summarized "
-            "because its content did not pass "
+            "This memory cannot be summarized because its content did not pass "
             "the safety check."
         )
 
-    model = get_summary_model()
-
-    prompt = SUMMARY_PROMPT.invoke(
-        {
-            "extracted_text":
-                extracted_text,
-        }
-    )
-
-    response = model.invoke(
-        prompt
-    )
-
-    content = response.content
-
-    if not isinstance(
-        content,
-        str,
-    ):
-        raise ValueError(
-            "Summary model returned invalid content."
-        )
-
-    content = content.strip()
-
-    if "TITLE:" not in content:
-        raise ValueError(
-            "Summary response does not contain "
-            "a TITLE section."
-        )
-
-    if "SUMMARY:" not in content:
-        raise ValueError(
-            "Summary response does not contain "
-            "a SUMMARY section."
-        )
-
-    title_part = content.split(
-        "TITLE:",
-        1,
-    )[1]
-
-    title_part = title_part.split(
-        "SUMMARY:",
-        1,
-    )[0]
-
-    generated_title = (
-        title_part.strip()
-    )
-
-    generated_summary = (
-        content.split(
-            "SUMMARY:",
-            1,
-        )[1]
-        .strip()
-    )
+    generated_title = result["title"].strip()
+    generated_summary = result["summary"].strip()
 
     if not generated_title:
-        raise ValueError(
-            "Generated title is empty."
-        )
-
+        raise ValueError("Generated title is empty.")
     if not generated_summary:
-        raise ValueError(
-            "Generated summary is empty."
-        )
+        raise ValueError("Generated summary is empty.")
 
     updated = update_memory_record(
         memory_id=memory_id,
@@ -1196,13 +1131,9 @@ def generate_memory_summary(
     )
 
     if not updated:
-        raise ValueError(
-            "Memory could not be updated."
-        )
+        raise ValueError("Memory could not be updated.")
 
     return get_memory(
         memory_id,
         user_id,
     )
-
-
