@@ -41,7 +41,6 @@ from ingestion.pipeline import (
 )
 
 
-from prompts.summary import SUMMARY_PROMPT
 from prompts.safety import SAFETY_PROMPT
 
 from rag.chunker import split_text
