@@ -6,12 +6,25 @@ Uploaded images and scanned-PDF pages use the same provider manager:
 retry behavior, page failure isolation, and final page-order assembly remain in
 `ingestion/document_processor.py`.
 
-## Provider order and configuration
+## Provider order and account-level fallback
 
 Set `VISION_PROVIDER_ORDER` to a comma-separated list. Providers are attempted
-in order; unavailable, disabled, locally quota-exhausted, rate-limited, or
-temporarily failing providers are skipped in favor of the next configured
-provider.
+in the configured order. For each provider, every configured API key/account is
+tried before moving to the next provider.
+
+With `VISION_PROVIDER_ORDER=gemini,groq,openrouter,ollama`:
+
+1. Try Gemini account/key 1.
+2. If it is locally quota-exhausted, rate-limited (HTTP 429), or rejected for
+   authentication/permission (HTTP 401/403), try the next Gemini key.
+3. Continue until all configured Gemini keys have been attempted.
+4. Only then move to Groq and exhaust its keys in the same way.
+5. Continue to OpenRouter, then Ollama.
+
+A successful account ends the fallback sequence. Request/model errors that
+cannot be fixed by changing credentials (400/404/413/415/422) retain the
+existing fail-fast behavior. Other non-retryable provider errors retain the
+existing provider-level fallback behavior.
 
 Supported adapters:
 
@@ -20,25 +33,24 @@ Supported adapters:
 - `openrouter`: OpenAI-compatible chat completions with image URL input.
 - `ollama`: Ollama chat API (cloud or self-hosted).
 
-Each provider has an enabled flag, model, key list and optional local RPM/RPD
-limits. Multiple keys are comma-separated. Keys are tried in order only for
-authentication/permission failures (401/403). A 429 moves to the next provider:
-keys from the same project/organization generally share quotas and must not be
-treated as independent free-tier capacity.
-
 ## Quota behavior and limitations
 
 The in-process quota tracker is thread-safe and shared by PDF OCR workers and
-image uploads within the same Python process. It enforces configured RPM and a
-rolling 24-hour RPD estimate, and places providers on cooldown after HTTP 429.
-A provider's Retry-After header is honored when supplied.
+image uploads within the same Python process. RPM/RPD estimates and cooldowns
+are tracked per provider API key/account identity, not globally per provider.
+API keys are fingerprinted for quota identity; raw keys are not used as tracker
+identifiers or written to logs. A 429 cools down only the affected account and
+the manager immediately tries the next configured key. The provider is skipped
+only after its configured accounts have been exhausted.
 
-Local limits are guardrails, not an authoritative copy of vendor quotas. Leave
-a provider limit at 0 to disable local prediction and rely on response headers
-and HTTP 429 fallback. Free-tier limits may change; update the .env values to
-match the current provider console. The tracker is process-local, so deploy a
-single application replica (as the current background worker architecture
-expects); multiple replicas need a shared quota store such as Redis.
+The tracker enforces configured RPM and a rolling 24-hour RPD estimate, and
+honors a provider's Retry-After header when supplied. Local limits are
+guardrails, not an authoritative copy of vendor quotas. Leave a provider limit
+at 0 to disable local prediction and rely on response headers and HTTP 429
+fallback. Free-tier limits may change; update the .env values to match the
+current provider console. The tracker is process-local, so deploy a single
+application replica (as the current background worker architecture expects);
+multiple replicas need a shared quota store such as Redis.
 
 The adapters normalize provider responses to plain text and return provider
 and model identifiers in image metadata. No provider-specific SDK is required
@@ -60,7 +72,7 @@ VISION_GEMINI_RPM_LIMIT=15
 VISION_GEMINI_RPD_LIMIT=500
 
 VISION_GROQ_ENABLED=true
-VISION_GROQ_API_KEYS=your_groq_key
+VISION_GROQ_API_KEYS=your_groq_key_1,your_groq_key_2
 VISION_GROQ_MODEL=qwen/qwen3.8-27b
 VISION_GROQ_RPM_LIMIT=0
 VISION_GROQ_RPD_LIMIT=0
