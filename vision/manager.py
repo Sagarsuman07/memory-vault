@@ -100,7 +100,7 @@ def extract_vision_text(file_path: str, prompt: str = DEFAULT_PROMPT) -> tuple[s
                 log_event(logger, "INGEST_VISION_PROVIDER_ERROR", logging.WARNING,
                           file=path.name, provider=provider_name,
                           account_index=key_index, status=status,
-                          error=type(error).__name__)
+                          error=type(error).__name__, error_message=str(error))
                 if status in {401, 403}:
                     # Authentication/permission failures are account-specific.
                     continue
@@ -125,7 +125,8 @@ def extract_vision_text(file_path: str, prompt: str = DEFAULT_PROMPT) -> tuple[s
                 failures.append(error)
                 log_event(logger, "INGEST_VISION_PROVIDER_ERROR", logging.WARNING,
                           file=path.name, provider=provider_name,
-                          account_index=key_index, error=type(error).__name__)
+                          account_index=key_index, error=type(error).__name__,
+                          error_message=str(error))
                 break
 
     if failures:
