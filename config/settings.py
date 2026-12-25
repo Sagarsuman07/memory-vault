@@ -228,6 +228,14 @@ class Settings:
         "openai/gpt-oss-120b",
     )
 
+    # Gemini summarization uses its own HTTP client and credentials, separate from OCR.
+    GEMINI_SUMMARY_ENABLED = os.getenv("GEMINI_SUMMARY_ENABLED", "true").lower() == "true"
+    GEMINI_SUMMARY_API_KEYS = _read_secret.__func__("GEMINI_SUMMARY_API_KEYS", "")
+    GEMINI_SUMMARY_MODEL = os.getenv("GEMINI_SUMMARY_MODEL", "gemini-3.5-flash-lite")
+    GEMINI_SUMMARY_REQUEST_TIMEOUT_SECONDS = float(
+        os.getenv("GEMINI_SUMMARY_REQUEST_TIMEOUT_SECONDS", "90")
+    )
+
     # Maximum estimated input budget for combined Gemini summary/safety requests.
     GEMINI_SUMMARY_MAX_INPUT_TOKENS = int(
         os.getenv("GEMINI_SUMMARY_MAX_INPUT_TOKENS", "850000")
