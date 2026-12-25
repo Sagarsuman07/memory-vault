@@ -108,9 +108,14 @@ class OpenAICompatibleAdapter:
             {"type": "text", "text": prompt},
             {"type": "image_url", "image_url": {"url": data_url}},
         ]}], "temperature": 0}
+        request_headers = {"Authorization": f"Bearer {api_key}"}
+        if self.name == "groq":
+            # Groq's Cloudflare edge may reject urllib's default Python-urllib
+            # client signature; identify this application with a descriptive UA.
+            request_headers["User-Agent"] = "MemoryVault/1.0"
         data, headers = _post_json(
             self.base_url + "/chat/completions",
-            {"Authorization": f"Bearer {api_key}"},
+            request_headers,
             payload, timeout,
         )
         try:
