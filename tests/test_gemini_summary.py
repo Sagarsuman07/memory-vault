@@ -72,7 +72,7 @@ class GeminiSummaryResponseTests(unittest.TestCase):
     def test_api_keys_are_split_trimmed_and_deduplicated(self):
         with patch.object(
             settings,
-            "VISION_GEMINI_API_KEYS",
+            "GEMINI_SUMMARY_API_KEYS",
             " key-one, key-two,key-one ,,",
         ):
             self.assertEqual(_api_keys(), ["key-one", "key-two"])
