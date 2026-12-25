@@ -21,6 +21,7 @@ qdrant-client
 sentence-transformers
 
 # Multimodal ingestion
+ google-genai
 Pillow
 PyMuPDF
 python-docx
