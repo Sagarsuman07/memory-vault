@@ -54,6 +54,9 @@ class AgentState(TypedDict, total=False):
     # Self-contained version of the current question.
     rewritten_question: str
 
+    # One to three validated memory-search queries prepared by understand_query.
+    retrieval_queries: list[str]
+
     # "all" or "memory"
     scope: str
 
