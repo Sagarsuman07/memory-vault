@@ -39,3 +39,49 @@ def is_grounded(
             threshold
         )
     )
+# Deterministic evidence sufficiency checks; relevance grounding remains separate.
+import re
+
+_SUFFICIENCY_STOP_WORDS = set('a an and are as at be been being by for from how i in into is it of on or that the their them there these this those to was were what when where which who why with would your you did does do my me we our has have had based about influence influenced'.split())
+
+def _normalize_requirement_terms(text: str) -> set[str]:
+    terms = set()
+    for token in re.findall(r'[a-z0-9]+', str(text or '').casefold()):
+        if token in _SUFFICIENCY_STOP_WORDS or len(token) < 3:
+            continue
+        if len(token) > 5 and token.endswith('ies'):
+            token = token[:-3] + 'y'
+        elif len(token) > 5 and token.endswith('ing'):
+            token = token[:-3]
+        elif len(token) > 5 and token.endswith('ed'):
+            token = token[:-2]
+        elif len(token) > 4 and token.endswith('s'):
+            token = token[:-1]
+        if token and token not in _SUFFICIENCY_STOP_WORDS:
+            terms.add(token)
+    return terms
+
+@traceable(name='assess_evidence_sufficiency')
+def assess_evidence_sufficiency(requirements, results, min_coverage: float = 0.5):
+    '''Check lexical coverage for each planned information requirement.
+    This is a deterministic heuristic, not a factual entailment judge.
+    '''
+    if not 0.0 < min_coverage <= 1.0:
+        raise ValueError('min_coverage must be greater than 0 and at most 1.')
+    valid_requirements = [str(item).strip() for item in (requirements or []) if isinstance(item, str) and item.strip()]
+    if not valid_requirements:
+        return {'sufficient': True, 'requirements': [], 'missing_requirements': []}
+    evidence_terms = set()
+    for document, _distance in (results or []):
+        evidence_terms.update(_normalize_requirement_terms(getattr(document, 'page_content', '')))
+    assessments = []
+    missing = []
+    for requirement in valid_requirements:
+        terms = _normalize_requirement_terms(requirement)
+        matched = sorted(terms & evidence_terms)
+        coverage = (len(matched) / len(terms)) if terms else (1.0 if evidence_terms else 0.0)
+        covered = coverage >= min_coverage
+        assessments.append({'requirement': requirement, 'coverage': round(coverage, 3), 'matched_terms': matched, 'covered': covered})
+        if not covered:
+            missing.append(requirement)
+    return {'sufficient': not missing, 'requirements': assessments, 'missing_requirements': missing}
