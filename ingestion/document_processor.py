@@ -12,6 +12,8 @@ from contextvars import copy_context
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from pathlib import Path
+
+from langsmith import traceable
 from tempfile import TemporaryDirectory
 import logging
 import random
@@ -37,6 +39,7 @@ def extract_text_from_txt(file_path: str) -> str:
     return extract_txt_content(file_path).text
 
 
+@traceable(name="extract_txt_content")
 def extract_txt_content(file_path: str) -> ProcessedContent:
     path = Path(file_path)
     if not path.exists() or not path.is_file():
@@ -294,6 +297,7 @@ def _collect_completed_ocr(
             log_event(logger, "INGEST_PDF_TEMP_IMAGE_CLEANUP_ERROR", logging.WARNING,
                       file=record["file_name"], page=record["page"])
 
+@traceable(name="extract_pdf_content")
 def extract_pdf_content(file_path: str) -> ProcessedContent:
     path = Path(file_path)
     if not path.exists() or not path.is_file():
@@ -521,6 +525,7 @@ def _iter_docx_blocks(document):
             yield Table(child, document)
 
 
+@traceable(name="extract_docx_content")
 def extract_docx_content(file_path: str) -> ProcessedContent:
     path = Path(file_path)
     if not path.exists() or not path.is_file():
@@ -576,6 +581,7 @@ def extract_text_from_docx(file_path: str) -> str:
     return extract_docx_content(file_path).text
 
 
+@traceable(name="extract_document_content")
 def extract_document_content(file_path: str) -> ProcessedContent:
     extension = Path(file_path).suffix.lower()
     if extension == ".txt":
