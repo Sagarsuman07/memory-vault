@@ -109,9 +109,12 @@ def merge_query_results(query_result_sets: list[list], limit: int = 20,
             metadata = getattr(document, "metadata", {}) or {}
             chunk_id = metadata.get("chunk_id")
             if not chunk_id:
+                memory_id = metadata.get("memory_id")
+                chunk_index = metadata.get("chunk_index")
                 chunk_id = (
-                    metadata.get("memory_id"),
-                    metadata.get("chunk_index"),
+                    (memory_id, chunk_index)
+                    if memory_id and chunk_index is not None
+                    else ("content", getattr(document, "page_content", ""))
                 )
             if not chunk_id or chunk_id in seen_in_query:
                 continue
