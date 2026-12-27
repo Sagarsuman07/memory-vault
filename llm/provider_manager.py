@@ -169,6 +169,10 @@ def _post_gemini_request(model: str, api_key: str, payload: dict) -> str:
                 "Gemini blocked the response for safety reasons.",
                 fallback_allowed=False,
             )
+        if finish_reason == "MAX_TOKENS":
+            raise LLMProviderError(
+                "Gemini stopped because the answer reached its output-token limit."
+            )
         parts = candidate["content"]["parts"]
         answer = "\n".join(
             str(part.get("text", ""))
@@ -262,15 +266,22 @@ def get_groq_chat_model(temperature: float = 0):
     )
 
 
+def get_task_model(task: str, temperature: float = 0):
+    """Return the model assigned to a task that requires a bindable chat model."""
+    if task not in GROQ_TASKS:
+        raise ValueError(f"Task does not use a directly bindable Groq model: {task}")
+    logger.info(
+        "LLM provider selected task=%s provider=Groq model=%s",
+        task,
+        settings.GROQ_LLM_MODEL,
+    )
+    return get_groq_chat_model(temperature)
+
+
 def invoke_task(task: str, messages, temperature: float = 0):
     """Invoke the configured provider for a named Q&A task."""
     if task in GROQ_TASKS:
-        logger.info(
-            "LLM provider selected task=%s provider=Groq model=%s",
-            task,
-            settings.GROQ_LLM_MODEL,
-        )
-        return get_groq_chat_model(temperature).invoke(messages)
+        return get_task_model(task, temperature).invoke(messages)
 
     if task != "final_answer":
         raise ValueError(f"Unsupported LLM task: {task}")
