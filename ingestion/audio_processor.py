@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 from pathlib import Path
+
+from langsmith import traceable
 import logging
 import time
 from typing import Any
@@ -26,6 +28,7 @@ def get_groq_client():
     return Groq(api_key=settings.GROQ_API_KEY)
 
 
+@traceable(name="extract_audio_content")
 def extract_audio_content(file_path: str) -> ProcessedContent:
     path = Path(file_path)
     if not path.exists() or not path.is_file():
