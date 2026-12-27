@@ -1,8 +1,10 @@
 import ast
 import operator as op
 from functools import lru_cache
+from typing import Annotated
 
 from langchain_core.tools import tool
+from langgraph.prebuilt import InjectedState
 from langchain_tavily import TavilySearch
 
 from config.settings import settings
@@ -11,7 +13,7 @@ from database.repositories import (
     get_memory as get_memory_record,
 )
 
-from rag.retriever import retrieve
+from rag.retriever import merge_query_results, retrieve
 from rag.reranker import rerank_results
 
 from rag.grounding import (
@@ -617,6 +619,36 @@ def _get_tavily():
     return _tavily_client
 
 
+def _first_search_retrieval_plan(state: dict) -> list[str]:
+    """Use the graph's retrieval plan only for the first memory search this turn."""
+    messages = list(state.get("messages", []) or [])
+    last_human_index = None
+    for index in range(len(messages) - 1, -1, -1):
+        if getattr(messages[index], "type", "") == "human":
+            last_human_index = index
+            break
+
+    current_turn = messages[last_human_index + 1:] if last_human_index is not None else []
+    already_searched = any(
+        getattr(message, "type", "") == "tool"
+        and getattr(message, "name", "") == "search_memories"
+        for message in current_turn
+    )
+    if already_searched:
+        return []
+
+    raw_queries = state.get("retrieval_queries", [])
+    if not isinstance(raw_queries, list):
+        return []
+    queries = []
+    for value in raw_queries[:3]:
+        if isinstance(value, str) and value.strip():
+            query = value.strip()
+            if query.casefold() not in {item.casefold() for item in queries}:
+                queries.append(query)
+    return queries
+
+
 # ============================================================
 # Create Tools
 # ============================================================
@@ -642,6 +674,7 @@ def _build_tools(
     )
     def search_memories(
         query: str,
+        state: Annotated[dict, InjectedState],
     ):
         """
         Search the user's saved memories.
@@ -682,15 +715,28 @@ def _build_tools(
         # Retrieval
         # ----------------------------------------------------
 
-        results = retrieve(
-            question=query.strip(),
-            user_id=user_id,
-            top_k=settings.RETRIEVAL_RRF_LIMIT,
-            memory_id=selected_memory_id,
+        planned_queries = _first_search_retrieval_plan(state)
+        search_queries = planned_queries or [query.strip()]
+
+        query_result_sets = [
+            retrieve(
+                question=search_query,
+                user_id=user_id,
+                top_k=settings.RETRIEVAL_RRF_LIMIT,
+                memory_id=selected_memory_id,
+            )
+            for search_query in search_queries
+        ]
+
+        # One planned tool invocation can perform up to three retrievals.
+        # Merge by stable chunk_id using RRF before the existing reranker.
+        results = merge_query_results(
+            query_result_sets,
+            limit=settings.RETRIEVAL_RRF_LIMIT,
         )
 
-        # Reorder the full RRF candidate set before the existing grounding
-        # filter and five-chunk evidence limit. Distances/metadata are preserved.
+        # Reorder the merged candidate set before grounding and the existing
+        # five-chunk evidence limit. Distances/metadata are preserved.
         results = rerank_results(query.strip(), results)
 
         if not results:
