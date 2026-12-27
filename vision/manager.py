@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from hashlib import sha256
 from pathlib import Path
+
+from langsmith import traceable
 import logging
 import time
 
@@ -57,6 +59,7 @@ def _provider_config(name: str):
     return None
 
 
+@traceable(name="extract_vision_text")
 def extract_vision_text(file_path: str, prompt: str = DEFAULT_PROMPT) -> tuple[str, str, str]:
     """Return (text, provider_name, model_name), trying every account before fallback."""
     path = Path(file_path)
