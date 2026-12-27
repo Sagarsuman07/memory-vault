@@ -17,9 +17,13 @@ from config.settings import settings
 logger = logging.getLogger(__name__)
 
 GROQ_TASKS = {
-    "query_understanding",
     "agent_tool_selection",
+}
+
+GEMINI_TASKS = {
+    "query_understanding",
     "conversation_summarization",
+    "final_answer",
 }
 
 
@@ -189,7 +193,7 @@ def _post_gemini_request(model: str, api_key: str, payload: dict) -> str:
     return answer
 
 
-def _invoke_gemini(messages, temperature: float = 0):
+def _invoke_gemini(messages, temperature: float = 0, task: str = "final_answer"):
     if not settings.GEMINI_QA_ENABLED:
         raise LLMProviderError("Gemini Q&A is disabled.")
 
@@ -217,7 +221,8 @@ def _invoke_gemini(messages, temperature: float = 0):
             try:
                 answer = _post_gemini_request(model, api_key, payload)
                 logger.info(
-                    "LLM provider selected task=final_answer provider=Gemini model=%s key_index=%s",
+                    "LLM provider selected task=%s provider=Gemini model=%s key_index=%s",
+                    task,
                     model,
                     key_index,
                 )
@@ -279,36 +284,37 @@ def get_task_model(task: str, temperature: float = 0):
 
 
 def invoke_task(task: str, messages, temperature: float = 0):
-    """Invoke the configured provider for a named Q&A task."""
+    """Invoke the provider assigned to a Q&A task, with guarded Groq fallback."""
     if task in GROQ_TASKS:
         return get_task_model(task, temperature).invoke(messages)
 
-    if task != "final_answer":
+    if task not in GEMINI_TASKS:
         raise ValueError(f"Unsupported LLM task: {task}")
 
     try:
-        return _invoke_gemini(messages, temperature)
+        return _invoke_gemini(messages, temperature, task=task)
     except LLMProviderError as error:
         if not error.fallback_allowed:
             raise
 
         if not settings.GROQ_API_KEY:
             raise LLMProviderError(
-                "Gemini final-answer generation failed and Groq fallback is unavailable."
+                f"Gemini {task} failed and Groq fallback is unavailable."
             ) from error
 
         estimated_tokens = estimate_message_tokens(messages)
         fallback_limit = int(settings.GROQ_QA_FALLBACK_MAX_INPUT_TOKENS)
         if fallback_limit <= 0 or estimated_tokens > fallback_limit:
             raise LLMProviderError(
-                "Gemini final-answer generation failed. Groq fallback was not attempted "
+                f"Gemini {task} failed. Groq fallback was not attempted "
                 "because the complete context exceeds the configured Groq fallback limit; "
                 "no evidence was truncated."
             ) from error
 
         logger.warning(
-            "LLM provider fallback task=final_answer from=Gemini to=Groq "
+            "LLM provider fallback task=%s from=Gemini to=Groq "
             "estimated_input_tokens=%s configured_limit=%s",
+            task,
             estimated_tokens,
             fallback_limit,
         )
