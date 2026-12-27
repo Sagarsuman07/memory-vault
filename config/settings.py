@@ -256,6 +256,25 @@ class Settings:
         os.getenv("GEMINI_SUMMARY_MAX_INPUT_TOKENS", "850000")
     )
 
+    # Gemini is the primary provider for final Q&A answer generation.
+    # These settings are intentionally separate from uploaded-memory summaries
+    # and vision/OCR so those existing integrations remain unchanged.
+    GEMINI_QA_ENABLED = os.getenv("GEMINI_QA_ENABLED", "true").lower() == "true"
+    GEMINI_QA_API_KEYS = _read_secret.__func__("GEMINI_QA_API_KEYS", "")
+    GEMINI_QA_MODEL = os.getenv("GEMINI_QA_MODEL", "gemini-3.5-flash-lite")
+    GEMINI_QA_REQUEST_TIMEOUT_SECONDS = float(
+        os.getenv("GEMINI_QA_REQUEST_TIMEOUT_SECONDS", "90")
+    )
+    GEMINI_QA_MAX_INPUT_TOKENS = int(
+        os.getenv("GEMINI_QA_MAX_INPUT_TOKENS", "850000")
+    )
+
+    # Groq fallback is allowed only when the complete prompt fits this
+    # conservative estimated input budget. Context is never silently truncated.
+    GROQ_QA_FALLBACK_MAX_INPUT_TOKENS = int(
+        os.getenv("GROQ_QA_FALLBACK_MAX_INPUT_TOKENS", "100000")
+    )
+
     # ============================================================
     # Vision providers (shared by image uploads and scanned-PDF OCR)
     # ============================================================
