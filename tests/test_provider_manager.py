@@ -88,15 +88,39 @@ class ProviderManagerTests(unittest.TestCase):
                 invoke_task("final_answer", [HumanMessage(content="Question")])
         groq_model.assert_not_called()
 
+    @patch("llm.provider_manager._invoke_gemini")
     @patch("llm.provider_manager.get_groq_chat_model")
-    def test_small_decision_tasks_use_groq(self, groq_model):
+    def test_query_understanding_uses_gemini(self, groq_model, gemini):
+        gemini.return_value = AIMessage(content='{"intent":"memory_lookup"}')
+        result = invoke_task(
+            "query_understanding",
+            [HumanMessage(content="Classify this question.")],
+        )
+        self.assertEqual(result.content, '{"intent":"memory_lookup"}')
+        gemini.assert_called_once()
+        groq_model.assert_not_called()
+
+    @patch("llm.provider_manager._invoke_gemini")
+    @patch("llm.provider_manager.get_groq_chat_model")
+    def test_conversation_summarization_uses_gemini(self, groq_model, gemini):
+        gemini.return_value = AIMessage(content="Summary")
+        result = invoke_task(
+            "conversation_summarization",
+            [HumanMessage(content="Summarize these turns.")],
+        )
+        self.assertEqual(result.content, "Summary")
+        gemini.assert_called_once()
+        groq_model.assert_not_called()
+
+    @patch("llm.provider_manager.get_groq_chat_model")
+    def test_agent_tool_selection_remains_on_groq(self, groq_model):
         groq_instance = Mock()
         groq_instance.invoke.return_value = AIMessage(content="Decision")
         groq_model.return_value = groq_instance
         with patch.object(settings, "GROQ_API_KEY", "groq-test-key"):
             result = invoke_task(
-                "query_understanding",
-                [HumanMessage(content="Classify this question.")],
+                "agent_tool_selection",
+                [HumanMessage(content="Choose a tool.")],
             )
         self.assertEqual(result.content, "Decision")
         groq_instance.invoke.assert_called_once()
