@@ -69,9 +69,13 @@ def rerank_results(question: str, results):
         if not isinstance(scores, (list, tuple)) or len(scores) != len(original_results):
             raise ValueError("Reranker returned an unexpected number of scores.")
 
+        numeric_scores = [float(score) for score in scores]
+        if not all(__import__("math").isfinite(score) for score in numeric_scores):
+            raise ValueError("Reranker returned a non-finite relevance score.")
+
         ranked = sorted(
-            zip(scores, range(len(original_results)), original_results),
-            key=lambda item: (-float(item[0]), item[1]),
+            zip(numeric_scores, range(len(original_results)), original_results),
+            key=lambda item: (-item[0], item[1]),
         )
         return [result for _score, _index, result in ranked]
 
