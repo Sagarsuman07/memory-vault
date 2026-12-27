@@ -406,8 +406,7 @@ def _parse_json_response(content) -> dict:
 def _normalize_retrieval_queries(raw_queries, fallback_question: str,
                                  *, needs_tools: bool, intent: str) -> list[str]:
     """Validate a model-generated retrieval plan and keep it bounded."""
-    if not needs_tools or intent in {"chit_chat", "app_help", "prior_answer",
-                                     "creative_generation"}:
+    if not needs_tools or intent not in {"memory_lookup", "aggregate", "whole_memory"}:
         return []
 
     normalized = []
@@ -415,7 +414,7 @@ def _normalize_retrieval_queries(raw_queries, fallback_question: str,
         for raw_query in raw_queries:
             if not isinstance(raw_query, str):
                 continue
-            query = re.sub(r"\\s+", " ", raw_query).strip()
+            query = re.sub(r"\s+", " ", raw_query).strip()
             if not query:
                 continue
             query = _compact_text(query, MAX_RETRIEVAL_QUERY_CHARS)
@@ -426,7 +425,7 @@ def _normalize_retrieval_queries(raw_queries, fallback_question: str,
                 break
 
     if not normalized:
-        fallback = re.sub(r"\\s+", " ", str(fallback_question or "")).strip()
+        fallback = re.sub(r"\s+", " ", str(fallback_question or "")).strip()
         if fallback:
             normalized = [_compact_text(fallback, MAX_RETRIEVAL_QUERY_CHARS)]
     return normalized[:MAX_RETRIEVAL_QUERIES]
