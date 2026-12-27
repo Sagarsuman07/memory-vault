@@ -1,4 +1,6 @@
 import uuid
+
+from langsmith import traceable
 from functools import lru_cache
 from threading import RLock
 
@@ -427,6 +429,7 @@ def _compile_agent_graph(
 # Run Agent
 # ============================================================
 
+@traceable(name="run_langgraph_agent")
 def run_langgraph_agent(
     question: str,
     user_id: str,
