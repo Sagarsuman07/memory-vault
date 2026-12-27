@@ -30,6 +30,14 @@ class EvidenceSufficiencyTests(unittest.TestCase):
             ["technologies used in projects"],
         )
 
+    def test_common_terminology_variants_are_normalized(self):
+        result = assess_evidence_sufficiency(
+            ["marriage influence on women's labour market participation"],
+            [self._result("Married women entered industrialization-era employment.")],
+        )
+
+        self.assertTrue(result["sufficient"])
+
     def test_evidence_terms_are_combined_across_chunks(self):
         result = assess_evidence_sufficiency(
             ["education and employment history"],
