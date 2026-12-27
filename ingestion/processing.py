@@ -4,6 +4,8 @@ from __future__ import annotations
 import re
 import unicodedata
 from pathlib import Path
+
+from langsmith import traceable
 from typing import Any
 
 from ingestion.processing_models import ExtractionError, ProcessedContent
@@ -47,6 +49,7 @@ def validate_processed_content(result: ProcessedContent, *, source_name: str = "
     )
 
 
+@traceable(name="process_content")
 def process_content(file_path: str | Path) -> ProcessedContent:
     """Extract, clean, normalize, and validate a supported source file."""
     from ingestion.discovery import DOCUMENT_EXTENSIONS, IMAGE_EXTENSIONS, AUDIO_EXTENSIONS
