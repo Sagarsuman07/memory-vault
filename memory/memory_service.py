@@ -1,4 +1,6 @@
 from datetime import datetime, timezone
+
+from langsmith import traceable
 from pathlib import Path
 from typing import Callable, Optional
 import io
@@ -86,6 +88,7 @@ MAX_FILE_SIZE = settings.MAX_UPLOAD_SIZE_BYTES
 # Create Memory — Phase 2 source discovery and tracking
 # ============================================================
 
+@traceable(name="create_new_memory")
 def create_new_memory(
     uploaded_file, title: str, user_id: str,
     progress_callback: Optional[Callable[[str], None]] = None,
@@ -1090,6 +1093,7 @@ def get_memory_extracted_text(
 # Generate Summary
 # ============================================================
 
+@traceable(name="generate_memory_summary")
 def generate_memory_summary(
     memory_id: str,
     user_id: str,
