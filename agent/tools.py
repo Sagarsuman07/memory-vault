@@ -18,6 +18,7 @@ from rag.reranker import rerank_results
 
 from rag.grounding import (
     DEFAULT_DISTANCE_THRESHOLD,
+    assess_evidence_sufficiency,
     get_grounded_results,
 )
 
@@ -682,7 +683,7 @@ def _build_tools(
             )[0]
 
         # ----------------------------------------------------
-        # Retrieval
+        # Planned retrieval + RRF merge + reranking
         # ----------------------------------------------------
 
         planned_queries = state.get("retrieval_queries", [])
@@ -702,56 +703,83 @@ def _build_tools(
             )
             for search_query in search_queries
         ]
-
-        # One planned tool invocation can perform up to three retrievals.
-        # Merge by stable chunk_id using RRF before the existing reranker.
         results = merge_query_results(
             query_result_sets,
             limit=settings.RETRIEVAL_RRF_LIMIT,
         )
-
-        # Reorder the merged candidate set before grounding and the existing
-        # five-chunk evidence limit. Distances/metadata are preserved.
-        rerank_question = str(
-            state.get("rewritten_question") or query
-        ).strip()
+        rerank_question = str(state.get("rewritten_question") or query).strip()
         results = rerank_results(rerank_question, results)
 
-        if not results:
+        # Relevance is not completeness. Only authorized, relevant chunks
+        # may contribute to the sufficiency assessment.
+        grounded_results = get_grounded_results(results)
+        authorized_results = [
+            (document, distance)
+            for document, distance in grounded_results
+            if _is_memory_allowed(scope, document.metadata.get("memory_id"))
+        ][:MAX_MEMORY_SEARCH_CHUNKS]
+        sufficiency = assess_evidence_sufficiency(search_queries, authorized_results)
+        corrective_search_performed = False
 
+        # At most one corrective retrieval operation, with unchanged scope filters.
+        if not sufficiency["sufficient"]:
+            corrective_query = " ".join(sufficiency["missing_requirements"]).strip()
+            if corrective_query:
+                corrective_search_performed = True
+                corrective_results = retrieve(
+                    question=corrective_query,
+                    user_id=user_id,
+                    top_k=settings.RETRIEVAL_RRF_LIMIT,
+                    memory_id=selected_memory_id,
+                )
+                results = merge_query_results(
+                    [results, corrective_results],
+                    limit=settings.RETRIEVAL_RRF_LIMIT,
+                )
+                results = rerank_results(rerank_question, results)
+                grounded_results = get_grounded_results(results)
+                authorized_results = [
+                    (document, distance)
+                    for document, distance in grounded_results
+                    if _is_memory_allowed(scope, document.metadata.get("memory_id"))
+                ][:MAX_MEMORY_SEARCH_CHUNKS]
+                sufficiency = assess_evidence_sufficiency(search_queries, authorized_results)
+
+        if not results:
             return (
                 "No grounded memory evidence was found for this query. "
                 "Answer exactly: This information wasn't found in your memory.",
                 {
                     "grounded": False,
+                    "sufficient": False,
                     "confidence": "Not found",
                     "distance": None,
                     "sources": [],
+                    "corrective_search_performed": corrective_search_performed,
+                    "missing_requirements": sufficiency["missing_requirements"],
                 },
             )
 
-        # ----------------------------------------------------
-        # Grounding
-        # ----------------------------------------------------
-
-        grounded_results = (
-            get_grounded_results(
-                results
-            )
-        )
-
-        if not grounded_results:
-
+        # Recompute relevance and authorization after the optional retry.
+        grounded_results = get_grounded_results(results)
+        authorized_grounded_results = [
+            (document, distance)
+            for document, distance in grounded_results
+            if _is_memory_allowed(scope, document.metadata.get("memory_id"))
+        ]
+        if not grounded_results or not authorized_grounded_results:
             return (
-                "No grounded memory evidence was found for this query. "
+                "No authorized grounded memory evidence was found for this query. "
                 "Answer exactly: This information wasn't found in your memory.",
                 {
                     "grounded": False,
+                    "sufficient": False,
                     "confidence": "Not found",
                     "distance": None,
                     "sources": [],
-                    "threshold":
-                        DEFAULT_DISTANCE_THRESHOLD,
+                    "threshold": DEFAULT_DISTANCE_THRESHOLD,
+                    "corrective_search_performed": corrective_search_performed,
+                    "missing_requirements": sufficiency["missing_requirements"],
                 },
             )
 
@@ -764,7 +792,7 @@ def _build_tools(
             sources,
             strongest_distance,
         ) = _build_memory_evidence(
-            grounded_results,
+            authorized_grounded_results,
             scope,
         )
 
@@ -797,8 +825,23 @@ def _build_tools(
                 "Medium retrieval confidence"
             )
 
+        if not sufficiency["sufficient"]:
+            missing_text = "; ".join(sufficiency["missing_requirements"])
+            formatted_results.insert(
+                0,
+                "EVIDENCE SUFFICIENCY: INCOMPLETE. "
+                f"Retrieved evidence does not adequately cover: {missing_text}. "
+                "Answer only the parts directly supported by the evidence. "
+                "Explicitly state which requested information could not be verified. "
+                "Do not infer or fill in missing details.",
+            )
+
         artifact = {
             "grounded": True,
+            "sufficient": sufficiency["sufficient"],
+            "requirement_coverage": sufficiency["requirements"],
+            "missing_requirements": sufficiency["missing_requirements"],
+            "corrective_search_performed": corrective_search_performed,
             "confidence": confidence,
             "distance": float(
                 strongest_distance
