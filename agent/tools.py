@@ -737,7 +737,10 @@ def _build_tools(
 
         # Reorder the merged candidate set before grounding and the existing
         # five-chunk evidence limit. Distances/metadata are preserved.
-        results = rerank_results(query.strip(), results)
+        rerank_question = str(
+            state.get("rewritten_question") or query
+        ).strip()
+        results = rerank_results(rerank_question, results)
 
         if not results:
 
