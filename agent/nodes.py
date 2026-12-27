@@ -10,18 +10,13 @@ from langchain_core.messages import (
     AIMessage,
 )
 
-from llm.provider_manager import get_groq_chat_model, invoke_task
+from llm.provider_manager import get_task_model, invoke_task
 
 from config.settings import settings
 from agent.tools import create_tools
 
 
 logger = logging.getLogger(__name__)
-
-
-def _get_llm(temperature=0):
-    """Compatibility wrapper for Groq-backed decision and tool-selection tasks."""
-    return get_groq_chat_model(temperature)
 
 
 # ============================================================
@@ -586,7 +581,7 @@ direct_answer="".
 """
 
     try:
-        model = _get_llm(0)
+        model = get_task_model("query_understanding", temperature=0)
         response = model.invoke([
             SystemMessage(content=(
                 "You classify and rewrite user queries. Output valid JSON only. "
@@ -963,7 +958,7 @@ def agent_node(
         scope=memory_scope
     )
 
-    model = _get_llm(0)
+    model = get_task_model("agent_tool_selection", temperature=0)
 
     model_with_tools = model.bind_tools(
         tools
