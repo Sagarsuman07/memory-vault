@@ -1,6 +1,10 @@
+from langsmith import traceable
+
+
 DEFAULT_DISTANCE_THRESHOLD = 1.2
 
 
+@traceable(name="get_grounded_results")
 def get_grounded_results(
     results,
     threshold: float = DEFAULT_DISTANCE_THRESHOLD,
