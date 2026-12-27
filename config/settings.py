@@ -260,7 +260,12 @@ class Settings:
     # These settings are intentionally separate from uploaded-memory summaries
     # and vision/OCR so those existing integrations remain unchanged.
     GEMINI_QA_ENABLED = os.getenv("GEMINI_QA_ENABLED", "true").lower() == "true"
-    GEMINI_QA_API_KEYS = _read_secret.__func__("GEMINI_QA_API_KEYS", "")
+    # Prefer a dedicated Q&A key list; reuse existing Gemini summary credentials
+    # when no dedicated list is supplied, without changing summary behavior.
+    GEMINI_QA_API_KEYS = (
+        _read_secret.__func__("GEMINI_QA_API_KEYS", "")
+        or _read_secret.__func__("GEMINI_SUMMARY_API_KEYS", "")
+    )
     GEMINI_QA_MODEL = os.getenv("GEMINI_QA_MODEL", "gemini-3.5-flash-lite")
     GEMINI_QA_REQUEST_TIMEOUT_SECONDS = float(
         os.getenv("GEMINI_QA_REQUEST_TIMEOUT_SECONDS", "90")
