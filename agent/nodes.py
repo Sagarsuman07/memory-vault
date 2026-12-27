@@ -1,6 +1,8 @@
 import json
 import logging
 import re
+
+from langsmith import traceable
 from functools import lru_cache
 
 from langchain_core.messages import (
@@ -470,6 +472,7 @@ def _merge_conversation_provenance(existing, recent, state, max_items=50) -> lis
     return merged[-max_items:]
 
 
+@traceable(name="understand_query")
 def understand_query(state):
     """
     Rewrite the current query and classify its intent in one model call.
@@ -751,6 +754,7 @@ def should_summarize_conversation(state) -> bool:
         return False
 
 
+@traceable(name="summarize_conversation")
 def summarize_conversation(state) -> dict:
     """
     Merge newly eligible older Q&A rounds into the rolling summary.
@@ -894,6 +898,7 @@ def _agent_conversation_context(state) -> str:
 # Agent Node
 # ============================================================
 
+@traceable(name="agent_node")
 def agent_node(
     state,
 ):
@@ -1712,6 +1717,7 @@ def _build_final_context(
 # Answer Node
 # ============================================================
 
+@traceable(name="answer_node")
 def answer_node(
     state,
 ):
