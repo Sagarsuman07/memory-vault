@@ -247,7 +247,7 @@ def _invoke_gemini(messages, temperature: float = 0, task: str = "final_answer")
 
     detail = "; ".join(failures) if failures else "No configured key completed the request."
     raise LLMProviderError(
-        "Gemini final-answer generation failed for all configured attempts. " + detail
+        f"Gemini {task} failed for all configured attempts. " + detail
     )
 
 
