@@ -6,6 +6,8 @@ original RRF order; dense distances and source metadata are never rewritten.
 """
 
 import logging
+
+from langsmith import traceable
 import math
 from threading import Lock
 
@@ -37,6 +39,7 @@ def _get_reranker():
     return _MODEL
 
 
+@traceable(name="rerank_results")
 def rerank_results(question: str, results):
     """Sort (Document, dense_distance) results by cross-encoder relevance.
 
