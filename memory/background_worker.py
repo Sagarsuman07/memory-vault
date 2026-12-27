@@ -9,6 +9,8 @@ from __future__ import annotations
 
 from concurrent.futures import Future, ThreadPoolExecutor
 from pathlib import Path
+
+from langsmith import traceable
 from datetime import datetime, timezone
 import json
 import logging
@@ -331,6 +333,7 @@ def _process_preparation_job_impl(job_id: str, user_id: str) -> bool:
             return False
 
 
+@traceable(name="process_preparation_job")
 def process_preparation_job(job_id: str, user_id: str) -> bool:
     """Run a preparation job with correlation fields attached to nested log events."""
     with log_context(job=job_id, user=user_id):
