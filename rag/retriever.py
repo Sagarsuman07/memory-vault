@@ -20,8 +20,7 @@ from rag.vector_store import (
 
 DEFAULT_TOP_K = 3
 
-# Each search branch (dense / BM25) contributes this many candidates to RRF.
-CANDIDATES_PER_BRANCH = 20
+# Dense and sparse prefetch limits are configurable through application settings.
 
 # A chunk counts as a keyword match when it contains at least this share of the
 # query's content words (stop words excluded).
@@ -83,9 +82,9 @@ def _search(client, mode: str, dense, sparse, flt, top_k: int):
     return client.query_points(
         prefetch=[
             models.Prefetch(query=dense, using=DENSE_VECTOR, filter=flt,
-                            limit=CANDIDATES_PER_BRANCH),
+                            limit=settings.RETRIEVAL_CANDIDATES_PER_BRANCH),
             models.Prefetch(query=sparse, using=SPARSE_VECTOR, filter=flt,
-                            limit=CANDIDATES_PER_BRANCH),
+                            limit=settings.RETRIEVAL_CANDIDATES_PER_BRANCH),
         ],
         query=models.FusionQuery(fusion=models.Fusion.RRF),
         **common,
