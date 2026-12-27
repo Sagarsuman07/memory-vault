@@ -1,6 +1,8 @@
 """Independent Gemini HTTP client for memory safety checks and summaries."""
 
 import json
+
+from langsmith import traceable
 import math
 import re
 from urllib.error import HTTPError, URLError
@@ -119,6 +121,7 @@ def _parse_response(data: dict) -> dict[str, str]:
     }
 
 
+@traceable(name="generate_summary_with_safety")
 def generate_summary_with_safety(extracted_text: str) -> dict[str, str]:
     """Evaluate safety and summarize the complete text in one Gemini request."""
     if not isinstance(extracted_text, str) or not extracted_text.strip():
