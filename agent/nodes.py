@@ -67,11 +67,13 @@ MEMORY RULES
 - Prefer the user's memories for personal or historical
   information.
 
+- When a retrieval plan is supplied in the conversation context, call
+  search_memories once for the request. The tool executes the planned queries
+  internally; do not make one tool call per planned query.
 - For a multi-part request, identify each requested item and choose the
   smallest set of tool calls that can answer them. Combine related memory
-  lookup terms into a single focused search_memories query when practical;
-  if the items are unrelated and one query would likely miss them, use separate
-  calls only when the tool budget permits. Do not repeat equivalent searches.
+  lookup terms into a single focused search_memories query when practical.
+  Do not repeat equivalent searches.
 - Prefer conversation context for facts the user explicitly says they gave in
   this conversation/test. Use search_memories for facts they ask about their
   saved memories. Do not confuse the two scopes.
@@ -538,7 +540,7 @@ Return exactly one JSON object with these keys:
 - needs_tools: boolean
 - direct_answer: string
 - direct_answer_memory_ids: array of strings
-- retrieval_queries: array of 1 to 3 concise, self-contained memory-search queries
+- retrieval_queries: array of up to 3 concise, self-contained memory-search queries
 
 CURRENT USER QUESTION:
 {question}
