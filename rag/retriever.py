@@ -91,6 +91,57 @@ def _search(client, mode: str, dense, sparse, flt, top_k: int):
     ).points
 
 
+def merge_query_results(query_result_sets: list[list], limit: int = 20,
+                        rank_constant: int = 60) -> list:
+    """Fuse per-query rankings with RRF and deduplicate stable chunk IDs."""
+    if limit <= 0:
+        raise ValueError("limit must be greater than zero.")
+    if rank_constant <= 0:
+        raise ValueError("rank_constant must be greater than zero.")
+
+    fused = {}
+    for result_set in query_result_sets or []:
+        seen_in_query = set()
+        for rank, item in enumerate(result_set or [], start=1):
+            if not isinstance(item, tuple) or len(item) != 2:
+                continue
+            document, distance = item
+            metadata = getattr(document, "metadata", {}) or {}
+            chunk_id = metadata.get("chunk_id")
+            if not chunk_id:
+                chunk_id = (
+                    metadata.get("memory_id"),
+                    metadata.get("chunk_index"),
+                )
+            if not chunk_id or chunk_id in seen_in_query:
+                continue
+            seen_in_query.add(chunk_id)
+
+            entry = fused.setdefault(
+                chunk_id,
+                {"document": document, "distance": distance, "score": 0.0,
+                 "best_rank": rank},
+            )
+            entry["score"] += 1.0 / (rank_constant + rank)
+            if rank < entry["best_rank"]:
+                entry["document"] = document
+                entry["distance"] = distance
+                entry["best_rank"] = rank
+            elif entry["document"].page_content != document.page_content:
+                # Keep the first stable representation when ranks tie.
+                pass
+
+    ranked = sorted(
+        fused.values(),
+        key=lambda entry: entry["score"],
+        reverse=True,
+    )
+    return [
+        (entry["document"], entry["distance"])
+        for entry in ranked[:limit]
+    ]
+
+
 @traceable(name="Memory Retriever")
 def retrieve(
     question: str,
