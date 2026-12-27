@@ -12,6 +12,7 @@ from database.repositories import (
 )
 
 from rag.retriever import retrieve
+from rag.reranker import rerank_results
 
 from rag.grounding import (
     DEFAULT_DISTANCE_THRESHOLD,
@@ -687,6 +688,10 @@ def _build_tools(
             top_k=settings.RETRIEVAL_RRF_LIMIT,
             memory_id=selected_memory_id,
         )
+
+        # Reorder the full RRF candidate set before the existing grounding
+        # filter and five-chunk evidence limit. Distances/metadata are preserved.
+        results = rerank_results(query.strip(), results)
 
         if not results:
 
