@@ -684,7 +684,7 @@ def _build_tools(
         results = retrieve(
             question=query.strip(),
             user_id=user_id,
-            top_k=MAX_MEMORY_SEARCH_CHUNKS,
+            top_k=settings.RETRIEVAL_RRF_LIMIT,
             memory_id=selected_memory_id,
         )
 
