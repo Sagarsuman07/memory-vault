@@ -1,4 +1,5 @@
 from langsmith import traceable
+import re
 
 
 DEFAULT_DISTANCE_THRESHOLD = 1.2
@@ -40,7 +41,6 @@ def is_grounded(
         )
     )
 # Deterministic evidence sufficiency checks; relevance grounding remains separate.
-import re
 
 _SUFFICIENCY_STOP_WORDS = set('a an and are as at be been being by for from how i in into is it of on or that the their them there these this those to was were what when where which who why with would your you did does do my me we our has have had based about influence influenced'.split())
 
