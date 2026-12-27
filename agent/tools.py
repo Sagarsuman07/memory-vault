@@ -619,36 +619,6 @@ def _get_tavily():
     return _tavily_client
 
 
-def _first_search_retrieval_plan(state: dict) -> list[str]:
-    """Use the graph's retrieval plan only for the first memory search this turn."""
-    messages = list(state.get("messages", []) or [])
-    last_human_index = None
-    for index in range(len(messages) - 1, -1, -1):
-        if getattr(messages[index], "type", "") == "human":
-            last_human_index = index
-            break
-
-    current_turn = messages[last_human_index + 1:] if last_human_index is not None else []
-    already_searched = any(
-        getattr(message, "type", "") == "tool"
-        and getattr(message, "name", "") == "search_memories"
-        for message in current_turn
-    )
-    if already_searched:
-        return []
-
-    raw_queries = state.get("retrieval_queries", [])
-    if not isinstance(raw_queries, list):
-        return []
-    queries = []
-    for value in raw_queries[:3]:
-        if isinstance(value, str) and value.strip():
-            query = value.strip()
-            if query.casefold() not in {item.casefold() for item in queries}:
-                queries.append(query)
-    return queries
-
-
 # ============================================================
 # Create Tools
 # ============================================================
@@ -715,8 +685,13 @@ def _build_tools(
         # Retrieval
         # ----------------------------------------------------
 
-        planned_queries = _first_search_retrieval_plan(state)
-        search_queries = planned_queries or [query.strip()]
+        planned_queries = state.get("retrieval_queries", [])
+        if not isinstance(planned_queries, list):
+            planned_queries = []
+        search_queries = [
+            value.strip() for value in planned_queries[:3]
+            if isinstance(value, str) and value.strip()
+        ] or [query.strip()]
 
         query_result_sets = [
             retrieve(
