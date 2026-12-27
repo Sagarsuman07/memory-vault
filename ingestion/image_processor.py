@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 from pathlib import Path
+
+from langsmith import traceable
 import logging
 import time
 from typing import Any
@@ -14,6 +16,7 @@ from vision.manager import extract_vision_text
 logger = get_logger(__name__)
 
 
+@traceable(name="extract_image_content")
 def extract_image_content(file_path: str) -> ProcessedContent:
     path = Path(file_path)
     if not path.exists() or not path.is_file():
