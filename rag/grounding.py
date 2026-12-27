@@ -43,6 +43,12 @@ def is_grounded(
 # Deterministic evidence sufficiency checks; relevance grounding remains separate.
 
 _SUFFICIENCY_STOP_WORDS = set('a an and are as at be been being by for from how i in into is it of on or that the their them there these this those to was were what when where which who why with would your you did does do my me we our has have had based about influence influenced'.split())
+_TERM_ALIASES = {
+    'marriage': 'marry', 'married': 'marry', 'marry': 'marry',
+    'labour': 'labor', 'labor': 'labor',
+    'industrialisation': 'industrialization', 'industrialization': 'industrialization',
+    'contraceptives': 'contraceptive', 'contraceptive': 'contraceptive',
+}
 
 def _normalize_requirement_terms(text: str) -> set[str]:
     terms = set()
@@ -57,6 +63,7 @@ def _normalize_requirement_terms(text: str) -> set[str]:
             token = token[:-2]
         elif len(token) > 4 and token.endswith('s'):
             token = token[:-1]
+        token = _TERM_ALIASES.get(token, token)
         if token and token not in _SUFFICIENCY_STOP_WORDS:
             terms.add(token)
     return terms
