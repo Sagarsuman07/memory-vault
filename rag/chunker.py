@@ -5,6 +5,8 @@ import re
 from typing import Any, Mapping
 
 from langchain_core.documents import Document
+
+from langsmith import traceable
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 
 from config.settings import settings
@@ -66,6 +68,7 @@ def _structure_segments(text: str) -> list[tuple[str, int | None, str | None]]:
     return segments
 
 
+@traceable(name="split_text")
 def split_text(
     text: str,
     metadata: Mapping[str, Any] | None = None,
