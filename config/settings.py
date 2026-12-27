@@ -156,6 +156,12 @@ class Settings:
     # "dense" / "bm25" exist mainly to compare strategies in evaluation.
     RETRIEVAL_MODE = os.getenv("RETRIEVAL_MODE", "hybrid").lower()
 
+    # Hybrid retrieval candidate limits (Phase 1 Q&A improvement).
+    RETRIEVAL_CANDIDATES_PER_BRANCH = int(
+        os.getenv("RETRIEVAL_CANDIDATES_PER_BRANCH", "30")
+    )
+    RETRIEVAL_RRF_LIMIT = int(os.getenv("RETRIEVAL_RRF_LIMIT", "20"))
+
     # Indexing and worker settings are configuration-only in Phase 1.
     EMBEDDING_BATCH_SIZE = int(os.getenv("EMBEDDING_BATCH_SIZE", "32"))
     INGESTION_MAX_ATTEMPTS = int(os.getenv("INGESTION_MAX_ATTEMPTS", "3"))
@@ -368,6 +374,10 @@ class Settings:
             raise ValueError("EMBEDDING_DIMENSION must be greater than zero")
         if self.RETRIEVAL_MODE not in {"hybrid", "dense", "bm25"}:
             raise ValueError("RETRIEVAL_MODE must be one of: hybrid, dense, bm25")
+        if self.RETRIEVAL_CANDIDATES_PER_BRANCH <= 0:
+            raise ValueError("RETRIEVAL_CANDIDATES_PER_BRANCH must be greater than zero")
+        if self.RETRIEVAL_RRF_LIMIT <= 0:
+            raise ValueError("RETRIEVAL_RRF_LIMIT must be greater than zero")
         if self.SQLITE_BUSY_TIMEOUT_MS < 0:
             raise ValueError("SQLITE_BUSY_TIMEOUT_MS cannot be negative")
         if self.PDF_OCR_WORKERS <= 0:
