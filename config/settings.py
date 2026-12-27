@@ -162,6 +162,15 @@ class Settings:
     )
     RETRIEVAL_RRF_LIMIT = int(os.getenv("RETRIEVAL_RRF_LIMIT", "20"))
 
+    # Local cross-encoder reranking (lazy-loaded on the first memory search).
+    RERANKER_ENABLED = os.getenv("RERANKER_ENABLED", "true").lower() == "true"
+    RERANKER_MODEL = os.getenv(
+        "RERANKER_MODEL",
+        "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1",
+    )
+    RERANKER_BATCH_SIZE = int(os.getenv("RERANKER_BATCH_SIZE", "8"))
+    RERANKER_MAX_LENGTH = int(os.getenv("RERANKER_MAX_LENGTH", "512"))
+
     # Indexing and worker settings are configuration-only in Phase 1.
     EMBEDDING_BATCH_SIZE = int(os.getenv("EMBEDDING_BATCH_SIZE", "32"))
     INGESTION_MAX_ATTEMPTS = int(os.getenv("INGESTION_MAX_ATTEMPTS", "3"))
@@ -378,6 +387,12 @@ class Settings:
             raise ValueError("RETRIEVAL_CANDIDATES_PER_BRANCH must be greater than zero")
         if self.RETRIEVAL_RRF_LIMIT <= 0:
             raise ValueError("RETRIEVAL_RRF_LIMIT must be greater than zero")
+        if self.RERANKER_BATCH_SIZE <= 0:
+            raise ValueError("RERANKER_BATCH_SIZE must be greater than zero")
+        if self.RERANKER_MAX_LENGTH <= 0:
+            raise ValueError("RERANKER_MAX_LENGTH must be greater than zero")
+        if self.RERANKER_ENABLED and not self.RERANKER_MODEL.strip():
+            raise ValueError("RERANKER_MODEL cannot be empty when reranking is enabled")
         if self.SQLITE_BUSY_TIMEOUT_MS < 0:
             raise ValueError("SQLITE_BUSY_TIMEOUT_MS cannot be negative")
         if self.PDF_OCR_WORKERS <= 0:
