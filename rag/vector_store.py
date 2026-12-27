@@ -26,6 +26,7 @@ from numbers import Real
 from typing import Any, Callable, Iterable, Optional, Sequence
 
 from langchain_core.documents import Document
+from langsmith import traceable
 from qdrant_client import QdrantClient, models
 
 from config.logging_config import StageTimer, get_logger, log_event, timed_lock
@@ -386,6 +387,7 @@ def _replace_memory_points(
 # Indexing
 # ============================================================
 
+@traceable(name="index_memory")
 def index_memory(memory_id: str, user_id: str, memory_type: str,
                  chunks: list[Document],
                  progress_callback: Optional[Callable[[str], None]] = None) -> int:
