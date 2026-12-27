@@ -255,6 +255,8 @@ SUMMARY_TRIGGER_UNSUMMARIZED_ROUNDS = 10
 SUMMARY_TRIGGER_CHARS = 8000
 MAX_SUMMARY_INPUT_CHARS = 20000
 RECENT_QA_ROUNDS = 5
+MAX_RETRIEVAL_QUERIES = 3
+MAX_RETRIEVAL_QUERY_CHARS = 500
 
 
 def _message_text(message) -> str:
@@ -401,6 +403,35 @@ def _parse_json_response(content) -> dict:
     return result
 
 
+def _normalize_retrieval_queries(raw_queries, fallback_question: str,
+                                 *, needs_tools: bool, intent: str) -> list[str]:
+    """Validate a model-generated retrieval plan and keep it bounded."""
+    if not needs_tools or intent in {"chit_chat", "app_help", "prior_answer",
+                                     "creative_generation"}:
+        return []
+
+    normalized = []
+    if isinstance(raw_queries, list):
+        for raw_query in raw_queries:
+            if not isinstance(raw_query, str):
+                continue
+            query = re.sub(r"\\s+", " ", raw_query).strip()
+            if not query:
+                continue
+            query = _compact_text(query, MAX_RETRIEVAL_QUERY_CHARS)
+            key = query.casefold()
+            if key not in {item.casefold() for item in normalized}:
+                normalized.append(query)
+            if len(normalized) >= MAX_RETRIEVAL_QUERIES:
+                break
+
+    if not normalized:
+        fallback = re.sub(r"\\s+", " ", str(fallback_question or "")).strip()
+        if fallback:
+            normalized = [_compact_text(fallback, MAX_RETRIEVAL_QUERY_CHARS)]
+    return normalized[:MAX_RETRIEVAL_QUERIES]
+
+
 def _scope_allowed_memory_ids(state, memory_ids) -> list:
     """Keep conversation provenance compatible with the active scope."""
     scope = state.get("memory_scope") or {}
@@ -508,6 +539,7 @@ Return exactly one JSON object with these keys:
 - needs_tools: boolean
 - direct_answer: string
 - direct_answer_memory_ids: array of strings
+- retrieval_queries: array of 1 to 3 concise, self-contained memory-search queries
 
 CURRENT USER QUESTION:
 {question}
@@ -557,6 +589,12 @@ ROUTING RULES:
 12. If the user explicitly asks what is saved in Memory Vault/their memory, use
     search_memories; do not substitute conversational facts for a missing memory.
 13. Keep the rewritten question concise and self-contained.
+14. Prepare retrieval_queries only for questions that need saved-memory retrieval.
+    Use exactly one query for simple factual questions and follow-ups.
+    For broad or multi-part questions, create up to three focused queries that
+    cover distinct requested information requirements. Do not create near-duplicates.
+    Each query must be self-contained and searchable without conversation history.
+    For non-memory tasks, return an empty array.
 If the model cannot confidently classify or answer, use needs_tools=true and
 direct_answer="".
 """
@@ -624,6 +662,12 @@ direct_answer="".
             ],
         )
 
+        retrieval_queries = _normalize_retrieval_queries(
+            parsed.get("retrieval_queries"),
+            rewritten_question,
+            needs_tools=needs_tools,
+            intent=intent,
+        )
 
     except Exception:
         logger.warning(
@@ -637,6 +681,7 @@ direct_answer="".
         needs_tools = True
         direct_answer = ""
         direct_answer_memory_ids = []
+        retrieval_queries = [question]
 
     return {
         "question": question,
@@ -645,6 +690,7 @@ direct_answer="".
         "needs_tools": needs_tools,
         "direct_answer": direct_answer,
         "direct_answer_memory_ids": direct_answer_memory_ids,
+        "retrieval_queries": retrieval_queries,
         "older_rounds_summary": summary,
         "summarized_round_count": summarized_count,
         "recent_conversation": recent_rounds,
@@ -886,7 +932,9 @@ def _agent_conversation_context(state) -> str:
         "RECENT COMPLETED Q&A (no prior tool payloads):\n"
         f"{recent or '(none)'}\n\n"
         f"QUERY INTENT: {intent}\n"
-        "CURRENT REWRITTEN QUESTION:\n"
+        "RETRIEVAL PLAN (use these planned subqueries for the first memory search):\n"
+        + json.dumps(state.get("retrieval_queries", []) or [], ensure_ascii=False)
+        + "\n\nCURRENT REWRITTEN QUESTION:\n"
         f"{rewritten}\n\n"
         "Use tools when fresh memory evidence, arithmetic, or current external "
         "information is needed. Only current-turn tool results below are available "
