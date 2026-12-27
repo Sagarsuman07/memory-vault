@@ -6,6 +6,7 @@ original RRF order; dense distances and source metadata are never rewritten.
 """
 
 import logging
+import math
 from threading import Lock
 
 from config.settings import settings
@@ -70,7 +71,7 @@ def rerank_results(question: str, results):
             raise ValueError("Reranker returned an unexpected number of scores.")
 
         numeric_scores = [float(score) for score in scores]
-        if not all(__import__("math").isfinite(score) for score in numeric_scores):
+        if not all(math.isfinite(score) for score in numeric_scores):
             raise ValueError("Reranker returned a non-finite relevance score.")
 
         ranked = sorted(
